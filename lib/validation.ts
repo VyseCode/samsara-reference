@@ -53,6 +53,10 @@ export const maintenanceCreateSchema = z.object({
   assignedTo: z.string().trim().min(2).max(80),
 });
 
+export const maintenanceUpdateSchema = z.object({
+  status: z.enum(["in_progress", "completed"]),
+});
+
 export const routePreviewSchema = z.object({
   routeFixtureId: z
     .string()

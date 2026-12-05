@@ -231,6 +231,19 @@ export default function FleetWorkspace() {
       status === "resolved" ? "Safety event resolved." : "Safety event acknowledged.",
     );
 
+  const setMaintenanceStatus = (
+    maintenanceId: string,
+    status: "in_progress" | "completed",
+  ) =>
+    runMutation(
+      () =>
+        requestJson(`/api/maintenance/${maintenanceId}`, {
+          method: "PATCH",
+          body: JSON.stringify({ status }),
+        }),
+      status === "completed" ? "Work order marked complete." : "Work order started.",
+    );
+
   const scheduleMaintenance = async (input: {
     vehicleId: string;
     kind: FleetMaintenance["kind"];
@@ -462,6 +475,7 @@ export default function FleetWorkspace() {
               setSelectedEventId={setSelectedEventId}
               onVehicleState={setVehicleState}
               onEventStatus={setEventStatus}
+              onMaintenanceStatus={setMaintenanceStatus}
               onScheduleMaintenance={scheduleMaintenance}
               onSuccess={setToast}
               onError={setError}
@@ -500,6 +514,7 @@ function ViewContent({
   setSelectedEventId,
   onVehicleState,
   onEventStatus,
+  onMaintenanceStatus,
   onScheduleMaintenance,
   onSuccess,
   onError,
@@ -518,6 +533,7 @@ function ViewContent({
   setSelectedEventId: (id: string) => void;
   onVehicleState: (id: string, state: VehicleState) => void;
   onEventStatus: (id: string, status: "acknowledged" | "resolved") => void;
+  onMaintenanceStatus: (id: string, status: "in_progress" | "completed") => void;
   onScheduleMaintenance: (input: {
     vehicleId: string;
     kind: FleetMaintenance["kind"];
@@ -584,6 +600,7 @@ function ViewContent({
         <MaintenanceView
           maintenance={dashboard.maintenance}
           vehicles={dashboard.vehicles}
+          onStatusChange={onMaintenanceStatus}
           onSchedule={onScheduleMaintenance}
         />
       );
@@ -911,9 +928,11 @@ function MaintenanceView({
   maintenance,
   vehicles,
   onSchedule,
+  onStatusChange,
 }: {
   maintenance: FleetMaintenance[];
   vehicles: FleetVehicle[];
+  onStatusChange: (id: string, status: "in_progress" | "completed") => void;
   onSchedule: (input: {
     vehicleId: string;
     kind: FleetMaintenance["kind"];
@@ -941,7 +960,11 @@ function MaintenanceView({
             description="Demo service intervals and local work orders"
             action={<span className="panel-count">{maintenance.length} records</span>}
           />
-          <MaintenanceTable maintenance={maintenance} vehicles={vehicles} />
+          <MaintenanceTable
+            maintenance={maintenance}
+            vehicles={vehicles}
+            onStatusChange={onStatusChange}
+          />
         </article>
       </div>
     </>
@@ -1605,11 +1628,26 @@ function RoutePreviewLine({
 }: {
   points: Array<{ latitude: number; longitude: number }>;
 }) {
+  const latitudes = points.map((point) => point.latitude);
+  const longitudes = points.map((point) => point.longitude);
+  const minLatitude = Math.min(...latitudes);
+  const maxLatitude = Math.max(...latitudes);
+  const minLongitude = Math.min(...longitudes);
+  const maxLongitude = Math.max(...longitudes);
+  const latitudeSpan = maxLatitude - minLatitude || 1;
+  const longitudeSpan = maxLongitude - minLongitude || 1;
+  const projected = points.map((point) => ({
+    x: 12 + ((point.longitude - minLongitude) / longitudeSpan) * 176,
+    y: 45 - ((point.latitude - minLatitude) / latitudeSpan) * 32,
+  }));
+  const line = projected.map((point) => `${point.x},${point.y}`).join(" ");
+  const start = projected[0] ?? { x: 12, y: 45 };
+  const end = projected[projected.length - 1] ?? { x: 188, y: 13 };
   return (
     <svg aria-hidden="true" className="route-line-svg" viewBox="0 0 200 56">
-      <path d="M12 43 C36 40, 42 13, 69 25 S101 49, 125 23 S156 11, 188 14" />
-      <circle cx="12" cy="43" r="4" />
-      <circle cx="188" cy="14" r="4" />
+      <polyline points={line} />
+      <circle cx={start.x} cy={start.y} r="4" />
+      <circle cx={end.x} cy={end.y} r="4" />
       <title>{points.length} fixed fixture waypoints</title>
     </svg>
   );
@@ -1754,14 +1792,16 @@ function MaintenanceForm({
 function MaintenanceTable({
   maintenance,
   vehicles,
+  onStatusChange,
 }: {
   maintenance: FleetMaintenance[];
   vehicles: FleetVehicle[];
+  onStatusChange: (id: string, status: "in_progress" | "completed") => void;
 }) {
   return (
     <div className="table-scroll">
       <table className="data-table maintenance-table">
-        <thead><tr><th>Vehicle</th><th>Service</th><th>Due</th><th>Priority</th><th>Status</th></tr></thead>
+        <thead><tr><th>Vehicle</th><th>Service</th><th>Due</th><th>Priority</th><th>Status</th><th>Action</th></tr></thead>
         <tbody>
           {maintenance.map((item) => {
             const vehicle = vehicles.find((candidate) => candidate._id === item.vehicleId);
@@ -1772,6 +1812,22 @@ function MaintenanceTable({
                 <td>{formatDate(item.dueAt, true)}<small>{item.odometerMiles.toLocaleString()} mi</small></td>
                 <td><span className={`priority-badge ${item.priority}`}>{item.priority}</span></td>
                 <td><span className={`maintenance-status ${item.status}`}>{labelForMaintenanceStatus(item.status)}</span></td>
+                <td>
+                  {item.status === "completed" ? (
+                    <span className="completed-action"><CheckCheck size={13} /> Done</span>
+                  ) : (
+                    <button
+                      aria-label={item.status === "in_progress" ? `Complete service for unit ${vehicle?.unit ?? ""}` : `Start service for unit ${vehicle?.unit ?? ""}`}
+                      className="table-action-button"
+                      onClick={() => onStatusChange(
+                        item._id,
+                        item.status === "in_progress" ? "completed" : "in_progress",
+                      )}
+                    >
+                      {item.status === "in_progress" ? "Complete" : "Start"}
+                    </button>
+                  )}
+                </td>
               </tr>
             );
           })}

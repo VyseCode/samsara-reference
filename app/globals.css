@@ -2002,7 +2002,7 @@ p {
   height: 43px;
 }
 
-.route-line-svg path {
+.route-line-svg polyline {
   fill: none;
   stroke: #2e7bd5;
   stroke-dasharray: 3 2;
@@ -2350,6 +2350,32 @@ p {
 .maintenance-status.completed {
   background: #eaf7f0;
   color: #36825b;
+}
+
+.table-action-button {
+  min-width: 53px;
+  min-height: 25px;
+  padding: 0 7px;
+  border: 1px solid #dfe7ef;
+  border-radius: 4px;
+  background: white;
+  color: #4677b2;
+  cursor: pointer;
+  font-size: 8px;
+  font-weight: 600;
+}
+
+.table-action-button:hover {
+  border-color: #aac3e0;
+  background: #f5f9ff;
+}
+
+.completed-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #498463;
+  font-size: 8px;
 }
 
 .section-title-row {

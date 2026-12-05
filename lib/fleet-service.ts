@@ -6,6 +6,7 @@ import {
   SafetyEvent,
   Trip,
   Vehicle,
+  type MaintenanceStatus,
   type VehicleState,
 } from "../models";
 import type {
@@ -212,6 +213,27 @@ export async function createMaintenance(input: {
     completedAt: null,
   });
   return record.toObject();
+}
+
+export async function updateMaintenanceStatus(
+  id: string,
+  status: "in_progress" | "completed",
+) {
+  await connectToDatabase();
+  const item = await Maintenance.findById(id);
+  if (!item) throw new AppError("Maintenance work order not found.", 404);
+  if (item.status === "completed") {
+    if (status === "completed") return item.toObject();
+    throw new AppError("Completed work orders cannot be reopened.", 409);
+  }
+  if (status === "in_progress" && item.status === "in_progress") {
+    return item.toObject();
+  }
+
+  item.status = status as MaintenanceStatus;
+  item.completedAt = status === "completed" ? new Date() : null;
+  await item.save();
+  return item.toObject();
 }
 
 export async function getRoutePreview(routeFixtureId: string, vehicleId?: string) {
