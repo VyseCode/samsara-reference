@@ -155,7 +155,7 @@ export async function updateVehicleState(id: string, state: VehicleState) {
   const vehicle = await Vehicle.findByIdAndUpdate(
     id,
     { $set: { state } },
-    { new: true, runValidators: true },
+    { returnDocument: "after", runValidators: true },
   ).lean();
   if (!vehicle) throw new AppError("Vehicle not found.", 404);
   return vehicle;
@@ -333,11 +333,24 @@ export async function updateConfig(
   input: Partial<Pick<AppConfigRecord, "analyticsRange" | "safetyThreshold" | "notificationsEnabled">>,
 ) {
   await connectToDatabase();
+  const insertDefaults: Record<string, unknown> = {
+    organization: defaultConfig.organization,
+    region: defaultConfig.region,
+    analyticsRange: defaultConfig.analyticsRange,
+    safetyThreshold: defaultConfig.safetyThreshold,
+    fuelUnit: defaultConfig.fuelUnit,
+    notificationsEnabled: defaultConfig.notificationsEnabled,
+  };
+  for (const key of Object.keys(input)) delete insertDefaults[key];
+
   return (
     (await AppConfig.findByIdAndUpdate(
       "fleet",
-      { $set: input },
-      { new: true, runValidators: true },
+      {
+        $set: input,
+        $setOnInsert: insertDefaults,
+      },
+      { returnDocument: "after", runValidators: true, upsert: true },
     ).lean()) ?? defaultConfig
   );
 }
