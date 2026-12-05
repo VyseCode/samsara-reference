@@ -55,9 +55,7 @@ export async function getDashboard(range: AnalyticsRange = "7d") {
     Vehicle.find().sort({ unit: 1 }).lean(),
     Driver.find().sort({ safetyScore: -1 }).lean(),
     Trip.find({ startedAt: { $gte: start } }).sort({ startedAt: -1 }).lean(),
-    SafetyEvent.find({ occurredAt: { $gte: start } })
-      .sort({ occurredAt: -1 })
-      .lean(),
+    SafetyEvent.find().sort({ occurredAt: -1 }).lean(),
     Maintenance.find().sort({ dueAt: 1 }).lean(),
     AppConfig.findById("fleet").lean(),
   ]);
